@@ -1,0 +1,2 @@
+requested_top_n,min_cooccurrence,confidence_weight,lift_weight,cooccurrence_weight,lift_cap,cooccurrence_cap,max_association_weight,mean_association_weight,customer_count,customers_with_history,recommendation_count
+10,2,0.5,0.3,0.2,5.0,5.0,0.7,0.3,150,117,288
