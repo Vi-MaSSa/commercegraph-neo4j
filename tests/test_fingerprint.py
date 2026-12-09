@@ -84,3 +84,72 @@ def test_generate_fingerprint_returns_expected_sha256():
 
     assert result == expected
     assert len(result) == 64
+
+
+def test_generate_fingerprint_is_independent_of_pair_order():
+    pairs = [
+        ("ORD001", "PRD001"),
+        ("ORD001", "PRD002"),
+        ("ORD002", "PRD001"),
+    ]
+
+    assert generate_fingerprint(pairs) == generate_fingerprint(list(reversed(pairs)))
+
+
+def test_generate_fingerprint_is_independent_of_duplicate_pairs():
+    pairs = [
+        ("ORD001", "PRD001"),
+        ("ORD001", "PRD002"),
+    ]
+
+    assert generate_fingerprint(pairs) == generate_fingerprint(
+        pairs + [("ORD001", "PRD001")]
+    )
+
+
+def test_generate_fingerprint_changes_when_pair_is_added():
+    pairs = [
+        ("ORD001", "PRD001"),
+        ("ORD001", "PRD002"),
+    ]
+
+    assert generate_fingerprint(pairs) != generate_fingerprint(
+        pairs + [("ORD002", "PRD001")]
+    )
+
+
+def test_generate_fingerprint_changes_when_pair_is_removed():
+    pairs = [
+        ("ORD001", "PRD001"),
+        ("ORD001", "PRD002"),
+        ("ORD002", "PRD001"),
+    ]
+
+    assert generate_fingerprint(pairs) != generate_fingerprint(pairs[:-1])
+
+
+def test_generate_fingerprint_is_deterministic_across_repeated_calls():
+    pairs = [
+        ("ORD002", "PRD001"),
+        ("ORD001", "PRD002"),
+        ("ORD001", "PRD001"),
+    ]
+
+    fingerprints = [generate_fingerprint(pairs) for _ in range(3)]
+
+    assert fingerprints[0] == fingerprints[1] == fingerprints[2]
+
+
+@pytest.mark.parametrize(
+    "pair_with_extra_field",
+    [
+        ("ORD001", "PRD001", "product name"),
+        ("ORD001", "PRD001", "quantity"),
+        ("ORD001", "PRD001", "price"),
+    ],
+)
+def test_generate_fingerprint_rejects_fields_outside_pair_contract(
+    pair_with_extra_field,
+):
+    with pytest.raises(ValueError, match="tuple containing order_id and product_id"):
+        generate_fingerprint([pair_with_extra_field])

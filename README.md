@@ -115,6 +115,19 @@ python scripts/test_connection.py
 O teste verifica a conectividade e consulta a contagem de nós sem alterar o
 banco. O driver é fechado mesmo se a verificação ou a consulta falhar.
 
+### Fingerprint dos pares de produtos entregues (somente leitura)
+
+Com `.env` configurado, gere o fingerprint SHA-256 dos pares distintos de
+pedido e produto associados a pedidos `delivered`:
+
+```bash
+python scripts/generate_dataset_fingerprint.py
+```
+
+O script consulta somente `order_id` e `product_id`, delega a canonicalização e
+o cálculo à implementação existente e imprime o hash. Não grava no Neo4j nem
+cria arquivos locais.
+
 ### Executar uma consulta de analytics (somente leitura)
 
 ```bash
