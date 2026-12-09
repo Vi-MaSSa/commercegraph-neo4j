@@ -25,6 +25,14 @@ from commercegraph.analytics.product_affinity_schema import (  # noqa: E402
 )
 from commercegraph.config import ConfigurationError, Neo4jConfig  # noqa: E402
 from commercegraph.database.neo4j_client import Neo4jClient  # noqa: E402
+from commercegraph.integrity.neo4j_fingerprint import (  # noqa: E402
+    read_delivered_order_product_fingerprint,
+)
+from commercegraph.integrity.product_affinity_metadata import (  # noqa: E402
+    PRODUCT_AFFINITY_METADATA_FILENAME,
+    create_product_affinity_metadata,
+    write_product_affinity_metadata,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +43,10 @@ def main(overwrite: bool = False) -> int:
         output_files = (
             PROJECT_ROOT / "data" / "analytics" / PRODUCT_AFFINITY_SUMMARY_CSV,
             PROJECT_ROOT / "data" / "analytics" / PRODUCT_AFFINITY_METRICS_CSV,
+            PROJECT_ROOT
+            / "data"
+            / "analytics"
+            / PRODUCT_AFFINITY_METADATA_FILENAME,
         )
         if not overwrite:
             existing_files = [path for path in output_files if path.exists()]
@@ -47,6 +59,7 @@ def main(overwrite: bool = False) -> int:
             analytics = AnalyticsService(client)
             exporter = AnalyticsExportService()
 
+            fingerprint_before = read_delivered_order_product_fingerprint(client)
             summary = analytics.execute(PRODUCT_AFFINITY_SUMMARY_QUERY)
             if (
                 len(summary) != 1
@@ -71,6 +84,14 @@ def main(overwrite: bool = False) -> int:
             if metrics.empty:
                 metrics = pd.DataFrame(columns=PRODUCT_AFFINITY_COLUMNS)
 
+            fingerprint_after = read_delivered_order_product_fingerprint(client)
+            if fingerprint_before != fingerprint_after:
+                raise RuntimeError(
+                    "Delivered order-product data changed during Product "
+                    "Affinity extraction; no artifacts were exported."
+                )
+            metadata = create_product_affinity_metadata(fingerprint_after)
+
             summary_path = exporter.export(
                 summary,
                 PRODUCT_AFFINITY_SUMMARY_CSV,
@@ -79,6 +100,14 @@ def main(overwrite: bool = False) -> int:
             metrics_path = exporter.export(
                 metrics,
                 PRODUCT_AFFINITY_METRICS_CSV,
+                overwrite=overwrite,
+            )
+            metadata_path = write_product_affinity_metadata(
+                PROJECT_ROOT
+                / "data"
+                / "analytics"
+                / PRODUCT_AFFINITY_METADATA_FILENAME,
+                metadata,
                 overwrite=overwrite,
             )
 
@@ -90,13 +119,15 @@ def main(overwrite: bool = False) -> int:
             f"CSV output: {metrics_path} "
             f"(dimensions: {metrics.shape})"
         )
+        print(f"Metadata output: {metadata_path}")
         return 0
     except ConfigurationError as error:
         logger.error("%s", error)
         return 1
     except FileExistsError:
         logger.error(
-            "A Product Affinity CSV already exists; pass --overwrite to replace it."
+            "A Product Affinity artifact already exists; pass --overwrite "
+            "to replace the CSVs and metadata."
         )
         return 1
     except (Neo4jError, OSError, RuntimeError, TypeError, ValueError) as error:

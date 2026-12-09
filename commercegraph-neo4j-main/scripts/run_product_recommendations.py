@@ -16,7 +16,9 @@ if str(SOURCE_ROOT) not in sys.path:
 from commercegraph.analytics.analytics_service import AnalyticsService  # noqa: E402
 from commercegraph.analytics.export_service import AnalyticsExportService  # noqa: E402
 from commercegraph.analytics.product_affinity_schema import (  # noqa: E402
+    PRODUCT_AFFINITY_METRICS_CSV,
     PRODUCT_AFFINITY_SUMMARY_QUERY,
+    PRODUCT_AFFINITY_SUMMARY_CSV,
 )
 from commercegraph.analytics.product_recommendation_schema import (  # noqa: E402
     PRODUCT_RECOMMENDATION_CATALOG_QUERY,
@@ -36,6 +38,13 @@ from commercegraph.dashboard.product_affinity import (  # noqa: E402
     build_product_affinity,
 )
 from commercegraph.database.neo4j_client import Neo4jClient  # noqa: E402
+from commercegraph.integrity.neo4j_fingerprint import (  # noqa: E402
+    read_delivered_order_product_fingerprint,
+)
+from commercegraph.integrity.product_affinity_metadata import (  # noqa: E402
+    PRODUCT_AFFINITY_METADATA_FILENAME,
+    validate_product_affinity_artifacts,
+)
 
 logger = logging.getLogger(__name__)
 OUTPUT_FILES = (
@@ -80,16 +89,45 @@ def main(
         data_loader = DashboardDataLoader(
             PROJECT_ROOT / "data" / "analytics"
         )
-        affinity_pairs = data_loader.load_product_affinity_metrics()
-        saved_affinity_summary = data_loader.load_product_affinity_summary()
-        if affinity_pairs is None or saved_affinity_summary is None:
-            raise FileNotFoundError(
-                "Product Affinity CSVs are required; run "
-                "scripts/run_product_affinity.py first."
-            )
-
         with Neo4jClient(Neo4jConfig.from_env()) as client:
             client.verify_connectivity()
+            current_fingerprint = read_delivered_order_product_fingerprint(
+                client
+            )
+            affinity_artifact_paths = (
+                PROJECT_ROOT
+                / "data"
+                / "analytics"
+                / PRODUCT_AFFINITY_METRICS_CSV,
+                PROJECT_ROOT
+                / "data"
+                / "analytics"
+                / PRODUCT_AFFINITY_SUMMARY_CSV,
+            )
+            integrity = validate_product_affinity_artifacts(
+                PROJECT_ROOT
+                / "data"
+                / "analytics"
+                / PRODUCT_AFFINITY_METADATA_FILENAME,
+                current_fingerprint,
+                affinity_artifact_paths,
+            )
+            if not integrity.is_valid:
+                logger.error(
+                    "Product Affinity integrity validation failed [%s]: %s",
+                    integrity.status.value,
+                    integrity.message,
+                )
+                return 1
+
+            affinity_pairs = data_loader.load_product_affinity_metrics()
+            saved_affinity_summary = data_loader.load_product_affinity_summary()
+            if affinity_pairs is None or saved_affinity_summary is None:
+                raise FileNotFoundError(
+                    "Product Affinity CSVs are required; run "
+                    "scripts/run_product_affinity.py first."
+                )
+
             analytics = AnalyticsService(client)
             current_summary = analytics.execute(
                 PRODUCT_AFFINITY_SUMMARY_QUERY

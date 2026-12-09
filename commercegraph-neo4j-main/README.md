@@ -216,10 +216,13 @@ Com `.env` configurado, execute as consultas read-only de Product Affinity:
 python scripts/run_product_affinity.py
 ```
 
-O pipeline exporta `product_affinity_metrics.csv` e
-`product_affinity_summary.csv` em `data/analytics/`. Use `--overwrite` para
-substituir resultados existentes. A página Product Affinity do dashboard lê
-somente esses arquivos:
+O pipeline exporta `product_affinity_metrics.csv`,
+`product_affinity_summary.csv` e o sidecar
+`product_affinity_metadata.json` em `data/analytics/`. O JSON registra o
+fingerprint SHA-256 dos pares distintos `(order_id, product_id)` de pedidos
+`delivered`, a versão do algoritmo e do dataset, a contagem de pares, o horário
+ISO 8601 e o identificador da execução. Use `--overwrite` para substituir os
+artefatos existentes. A página Product Affinity do dashboard lê somente os CSVs:
 
 ```bash
 python scripts/run_product_affinity.py --overwrite
@@ -253,9 +256,11 @@ produtos no Neo4j. As consultas são read-only; a página Streamlit consome
 somente os CSVs exportados. Os arquivos padrão são
 `product_recommendations.csv`, `product_recommendation_history.csv` e
 `product_recommendation_metadata.csv`, em `data/analytics/`. Use `--overwrite`
-para substituir os três arquivos. O pipeline compara a contagem atual de
-pedidos delivered com a contagem salva pelo Product Affinity e interrompe a
-execução se forem diferentes.
+para substituir os três arquivos de recomendação. Antes de usar as métricas de
+Product Affinity, o pipeline verifica a existência dos CSVs e do sidecar,
+valida as versões, a contagem e o fingerprint atual do Neo4j. Uma divergência,
+metadata ausente/inválida ou versão não suportada bloqueia a geração. A
+contagem salva de pedidos `delivered` continua sendo verificada separadamente.
 
 Por padrão, pares precisam ocorrer em pelo menos dois pedidos delivered.
 `--min-cooccurrence` torna o threshold configurável; o pipeline não o reduz
