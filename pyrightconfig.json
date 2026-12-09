@@ -1,0 +1,9 @@
+{
+  "include": [
+    "commercegraph-neo4j-main/src",
+    "commercegraph-neo4j-main/scripts"
+  ],
+  "extraPaths": [
+    "commercegraph-neo4j-main/src"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "pytest -v (inner project)",
+			"type": "shell",
+			"command": "C:\\Windows\\System32\\cmd.exe",
+			"args": [
+				"/c",
+				"cd /d C:\\neo4j\\commercegraph-neo4j-main\\commercegraph-neo4j-main && C:\\neo4j\\commercegraph-neo4j-main\\.venv\\Scripts\\python.exe -m pytest -v"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

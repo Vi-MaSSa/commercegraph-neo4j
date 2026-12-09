@@ -1,0 +1,10 @@
+origin,relationship,destination,relationship_count
+['Order'],CONTAINS,['Product'],990
+['Customer'],PLACED,['Order'],400
+['Order'],HAS_PAYMENT,['Payment'],400
+['Order'],HAS_SHIPMENT,['Shipment'],400
+['Customer'],WROTE,['Review'],180
+['Review'],REVIEWS,['Product'],180
+['Product'],IN_CATEGORY,['Category'],100
+['Product'],BELONGS_TO,['Brand'],100
+['Supplier'],SUPPLIES,['Product'],100
